@@ -4,6 +4,8 @@
 # setup, AgentConfig.for_market('stocks') starts from the stock defaults below.
 from dataclasses import dataclass, asdict, fields
 
+from agent_module.rules import ENTRY_SIGNALS
+
 MARKETS = ('crypto', 'stocks')
 
 
@@ -32,6 +34,12 @@ class AgentConfig:
     candle_interval: int = 5          # minutes
     max_pairs: int = 25               # most traded USD pairs to watch each cycle
 
+    # entry rule: 'spike' buys volume spikes, 'dip' buys quiet closes under the lower Bollinger band
+    entry_signal: str = 'spike'
+    dip_window: int = 20              # candles in the Bollinger band
+    dip_std: float = 2.0              # standard deviations from the middle to the lower band
+    dip_below: float = 0.0            # how far under the band the close must be, 0 is just under
+
     # volume spike
     spike_lookback: int = 24          # candles in the volume baseline
     min_spike: float = 3.0            # last candle volume / baseline median
@@ -48,6 +56,8 @@ class AgentConfig:
     risk_per_trade: float = 0.01      # lose at most 1% of equity if the stop hits
     max_position_pct: float = 0.10    # never more than 10% of equity in one pair
     max_open_positions: int = 5
+    max_trades_per_day: int = 0       # new trades a day at most, 0 is no limit
+    loss_cooldown_minutes: int = 0    # no new trade in a pair this long after it closed at a loss, 0 is off
 
     # orders
     limit_orders: bool = False        # buy with a limit at the bid and take profit with a resting limit
@@ -95,6 +105,8 @@ class AgentConfig:
                     continue
                 if f.name == 'venue' and VENUES.get(value, {}).get('market') != self.market:
                     raise ValueError(f'unknown {self.market} venue {value}')
+                if f.name == 'entry_signal' and value not in ENTRY_SIGNALS:
+                    raise ValueError(f'unknown entry signal {value}')
             elif f.type in (bool, 'bool'):
                 value = value if isinstance(value, bool) else str(value).lower() in ('1', 'true', 'yes', 'on')
             elif f.type in (int, 'int'):
@@ -161,7 +173,8 @@ for _v in VENUES.values():
 
 # the original rules, before the changes below
 BASELINE = {'limit_orders': False, 'trail_covers_costs': False, 'max_entry_move': 0.0,
-            'confirm_spike': False, 'market_filter': False, 'stale_minutes': 0, 'short_spikes': False}
+            'confirm_spike': False, 'market_filter': False, 'stale_minutes': 0, 'short_spikes': False,
+            'entry_signal': 'spike', 'max_trades_per_day': 0, 'loss_cooldown_minutes': 0}
 
 # fixes for fees eating every trade, buying the top of a spike and buying into a falling market,
 # plus shorting so a falling market can pay too
@@ -170,7 +183,11 @@ RECOMMENDED = {'limit_orders': True, 'trail_covers_costs': True, 'max_entry_move
 
 # rules the page measures one at a time, with the value that turns each one on
 IMPACT = {'limit_orders': True, 'trail_covers_costs': True, 'confirm_spike': True, 'market_filter': True,
-          'max_entry_move': 0.03, 'stale_minutes': 90, 'short_spikes': True}
+          'max_entry_move': 0.03, 'stale_minutes': 90, 'short_spikes': True,
+          'max_trades_per_day': 6, 'loss_cooldown_minutes': 120, 'entry_signal': 'dip'}
+
+# settings only the volume spike entry reads, left out of the impact table for dips
+SPIKE_ONLY = ('confirm_spike', 'max_entry_move', 'short_spikes')
 
 CANDLE_SIZES = [5, 15, 60]
 
@@ -191,7 +208,8 @@ STOCK_BASELINE = {**BASELINE, 'flat_at_close': False}
 
 # settings the page can change, the rest stay fixed
 TUNABLE = ['venue', 'limit_orders', 'trail_covers_costs', 'max_entry_move', 'confirm_spike', 'market_filter',
-           'short_spikes', 'candle_interval',
+           'short_spikes', 'candle_interval', 'entry_signal', 'dip_window', 'dip_std', 'dip_below',
+           'max_trades_per_day', 'loss_cooldown_minutes',
            'stale_minutes', 'stale_move', 'min_spike', 'take_profit', 'stop_loss', 'trail_trigger',
            'trail_pct', 'max_hold_minutes', 'max_open_positions', 'max_position_pct']
 STOCK_TUNABLE = TUNABLE + ['flat_at_close', 'skip_open_minutes']

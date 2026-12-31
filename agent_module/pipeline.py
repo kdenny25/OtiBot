@@ -79,7 +79,13 @@ class Pipeline:
                 return
             candidates = [p for p in watched if p not in self.broker.positions and p not in self.broker.orders]
             for pair, side in self.volume.run(now, candidates, names):
-                if side not in sides or not self.risk.run(now, pair, tickers[pair], names[pair]):
+                if side not in sides:
+                    continue
+                wait = self.execute.blocked(pair, now_ts)
+                if wait:
+                    self.store.log(now, 'RISK CHECK', 'SKIP', names[pair], wait)
+                    continue
+                if not self.risk.run(now, pair, tickers[pair], names[pair]):
                     continue
                 value = self.size.run(now, names[pair], self.broker, self.broker.equity(tickers))
                 if value:
@@ -151,7 +157,9 @@ class Pipeline:
             return None if x is None or pd.isna(x) or x in (float('inf'), float('-inf')) else float(x)
 
         pipeline = []
-        labels = STOCK_LABELS if self.config.market == 'stocks' else {}
+        labels = dict(STOCK_LABELS) if self.config.market == 'stocks' else {}
+        if self.config.entry_signal == 'dip':
+            labels['VOLUME'] = 'quiet dips'
         for name, label in AGENTS:
             label = labels.get(name, label)
             last = self.store.last_event(name) or {}

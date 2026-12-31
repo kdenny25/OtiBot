@@ -2,10 +2,13 @@
 # scan -> volume -> risk check -> size -> execute -> log
 # Every call is logged with its reason, including the ones that say no.
 import time as _time
+from datetime import datetime, timezone
 
 import numpy as np
 
-from agent_module.rules import SIDES, describe, exit_reason, spike_signals
+from agent_module.sessions import NEW_YORK
+
+from agent_module.rules import SIDES, describe, entry_signals, exit_reason
 
 
 class ScanAgent:
@@ -47,6 +50,12 @@ class ScanAgent:
         return watched, tickers
 
 
+def trading_day(now_ts, market):
+    """ The day a trade at now_ts counts toward: the UTC date, or the New York date for stocks. """
+    tz = NEW_YORK if market == 'stocks' else timezone.utc
+    return datetime.fromtimestamp(now_ts, tz).date().isoformat()
+
+
 def volume_spike(candles, lookback):
     """
     :return:
@@ -64,7 +73,8 @@ class VolumeAgent:
     """
     Passes pairs whose last candle traded far above normal and closed green,
     or red with shorting on, and with the stricter settings on, hadn't
-    already run and held its move.
+    already run and held its move. With entry_signal 'dip' it passes quiet
+    closes under the lower Bollinger band instead.
     """
     name = 'VOLUME'
 
@@ -81,9 +91,9 @@ class VolumeAgent:
         passed = []
         for pair in pairs:
             candles = self.market.candles(pair, self.config.candle_interval)
-            if len(candles) < self.config.spike_lookback + 2:
+            if len(candles) < max(self.config.spike_lookback, self.config.dip_window) + 2:
                 continue
-            row = spike_signals(candles, self.config).iloc[-1]
+            row = entry_signals(candles, self.config).iloc[-1]
             if row['signal'] is None:
                 continue
             side = SIDES.get(row['signal'])
@@ -92,7 +102,9 @@ class VolumeAgent:
                 passed.append((pair, side))
 
         if not passed:
-            self.store.log(now, self.name, 'WAIT', None, f'no spikes over {self.config.min_spike:g}x')
+            self.store.log(now, self.name, 'WAIT', None,
+                           'no quiet dips under the lower band' if self.config.entry_signal == 'dip'
+                           else f'no spikes over {self.config.min_spike:g}x')
         return passed
 
 
@@ -159,6 +171,9 @@ class ExecuteAgent:
 
     def enter(self, now, now_ts, pair, name, ticker, value, side=1):
         verb = 'buy' if side == 1 else 'short'
+        day = trading_day(now_ts, self.config.market)
+        count = self.store.get('entries_today', {})
+        self.store.set('entries_today', {day: count.get(day, 0) + 1})
         if self.config.limit_orders:
             # wait on our side of the spread: a buy at the bid, a short at the ask
             price = ticker['bid'] if side == 1 else ticker['ask']
@@ -169,6 +184,30 @@ class ExecuteAgent:
         pos = self.broker.open(now, now_ts, pair, name, ticker, value, side)
         self.store.log(now, self.name, 'ENTER', name,
                        f'{"" if side == 1 else "short "}${value:,.2f} @ {pos["entry_price"]:.8g}')
+
+    def cool_down(self, pair, trade, now_ts):
+        """ After a losing trade, keeps the pair out for loss_cooldown_minutes. """
+        if self.config.loss_cooldown_minutes and trade['pnl'] < 0:
+            until = self.store.get('cooldown', {})
+            until[pair] = now_ts + self.config.loss_cooldown_minutes * 60
+            self.store.set('cooldown', {p: t for p, t in until.items() if t > now_ts})
+
+    def blocked(self, pair, now_ts):
+        """
+        :return:
+            str: why a new trade in pair has to wait (the daily limit or a
+                 cooldown after a loss), or None
+        """
+        c = self.config
+        if c.max_trades_per_day:
+            day = trading_day(now_ts, c.market)
+            done = self.store.get('entries_today', {}).get(day, 0)
+            if done >= c.max_trades_per_day:
+                return f'{done} trade{"" if done == 1 else "s"} today, the daily limit'
+        until = self.store.get('cooldown', {}).get(pair)
+        if c.loss_cooldown_minutes and until and until > now_ts:
+            return f'lost on its last trade, cooling down {(until - now_ts) / 60:.0f} more min'
+        return None
 
     def exit_reason(self, pos, price, now_ts):
         return exit_reason(pos, price, now_ts, self.config)
@@ -183,6 +222,7 @@ class ExecuteAgent:
             if ticker is None:
                 continue
             trade = self.broker.close(now, now_ts, pair, ticker, reason)
+            self.cool_down(pair, trade, now_ts)
             sign = '+' if trade['pnl'] >= 0 else '-'
             self.store.log(now, self.name, 'EXIT', pos['symbol'], f'{sign}${abs(trade["pnl"]):,.2f} {reason}')
 
@@ -208,6 +248,7 @@ class ExecuteAgent:
                 limit = pos['entry_price'] * (1 + side * self.config.take_profit) \
                     if reason == 'take profit' and self.config.limit_orders else None
                 trade = self.broker.close(now, now_ts, pair, ticker, reason, limit=limit)
+                self.cool_down(pair, trade, now_ts)
                 sign = '+' if trade['pnl'] >= 0 else '-'
                 self.store.log(now, self.name, 'EXIT', pos['symbol'],
                                f'{sign}${abs(trade["pnl"]):,.2f} {reason}')
