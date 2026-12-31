@@ -9,6 +9,7 @@ from flask import Blueprint, jsonify, render_template, request
 
 from agent_module.config import AgentConfig, CANDLE_SIZES, SPIKE_ONLY, VENUES, presets
 from agent_module.markets import CRYPTO, STOCKS
+from utility.errors import friendly
 
 
 class Runner:
@@ -59,7 +60,7 @@ class Runner:
                 self.pipeline.run_cycle()
                 self.error = None
             except Exception as e:
-                self.error = str(e)
+                self.error = friendly(e, 'agent scan')
             self.cycling = False
             self.last_cycle = time.time()
             self.socketio.emit(self.event + 'state', self.state())
@@ -217,7 +218,7 @@ def make_blueprint(market, runner):
             market.history.download(days, progress=progress)
             history_state['error'] = None
         except Exception as e:
-            history_state['error'] = str(e)
+            history_state['error'] = friendly(e, 'history download')
         finally:
             history_state['running'] = False
 
@@ -242,7 +243,7 @@ def make_blueprint(market, runner):
         try:
             candles, settings, spread = sim_request()
         except ValueError as e:
-            return jsonify({'error': str(e)}), 400
+            return jsonify({'error': friendly(e)}), 400
 
         results = {}
         for key, values in [('baseline', {**settings, **baseline}), ('test', settings)]:
@@ -266,7 +267,7 @@ def make_blueprint(market, runner):
         try:
             candles, settings, spread = sim_request()
         except ValueError as e:
-            return jsonify({'error': str(e)}), 400
+            return jsonify({'error': friendly(e)}), 400
 
         config = make_config(settings)
         trades = simulate(candles, config, spread=spread)['trades']
@@ -288,7 +289,7 @@ def make_blueprint(market, runner):
         try:
             candles, settings, spread = sim_request()
         except ValueError as e:
-            return jsonify({'error': str(e)}), 400
+            return jsonify({'error': friendly(e)}), 400
 
         def summary(result):
             return {'return': result['stats']['total_return'], 'trades': result['stats']['trades'],
@@ -325,7 +326,7 @@ def make_blueprint(market, runner):
         try:
             candles, settings, spread = sim_request('all')
         except ValueError as e:
-            return jsonify({'error': str(e)}), 400
+            return jsonify({'error': friendly(e)}), 400
         holdout = bool((request.get_json(force=True) or {}).get('holdout'))
         config = make_config(settings)
         out = {'holdout': holdout}
@@ -352,7 +353,7 @@ def make_blueprint(market, runner):
         try:
             candles, settings, spread = sim_request()
         except ValueError as e:
-            return jsonify({'error': str(e)}), 400
+            return jsonify({'error': friendly(e)}), 400
 
         rows = []
         for key, venue in venues.items():

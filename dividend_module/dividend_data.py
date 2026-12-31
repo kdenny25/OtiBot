@@ -13,6 +13,7 @@ import pandas as pd
 
 from dividend_module import metrics
 from dividend_module.universe import DEFAULT_UNIVERSE
+from utility.errors import looks_like_network, network_message
 
 # yfinance still calls pandas with inplace=True, which pandas 3.1 deprecates.
 # It's inside yfinance and harmless, so keep it out of the log.
@@ -154,7 +155,8 @@ def refresh(symbols=None, path=CACHE_PATH, progress=None):
     if not records:
         # e.g. Yahoo is down or blocked, so keep the data we already have
         first = next(iter(errors.items()), ('', 'no symbols'))
-        raise RuntimeError(f'Every download failed, kept the existing data. {first[0]}: {first[1]}')
+        reason = network_message(first[1]) if looks_like_network(first[1]) else f'{first[0]}: {first[1]}'
+        raise RuntimeError(f'Every download failed, kept the existing data. {reason}')
 
     cache = {'updated': datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC'),
              'records': records,

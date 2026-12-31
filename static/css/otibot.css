@@ -7,9 +7,11 @@
     --o-border: #232a3b;
     --o-text: #e7eaf0;
     --o-text-2: #a3abbd;
-    --o-muted: #6b7489;
+    --o-muted: #8a93a8;
     --o-accent: #f5a524;
     --o-accent-ink: #1a1203;
+    /* accent for text: fills keep --o-accent, words need 4.5:1 */
+    --o-accent-text: #f5a524;
     --o-accent-soft: rgba(245, 165, 36, .14);
     --o-series-2: #7c8cff;
     --o-good: #34c38f;
@@ -35,14 +37,15 @@
     --o-border: #e2e5ec;
     --o-text: #161a23;
     --o-text-2: #4f586b;
-    --o-muted: #7d8699;
+    --o-muted: #5f6779;
     --o-accent: #c97a00;
-    --o-accent-ink: #ffffff;
+    --o-accent-ink: #1a1203;
+    --o-accent-text: #925800;
     --o-accent-soft: rgba(201, 122, 0, .12);
     --o-series-2: #4c5bd4;
-    --o-good: #13895f;
+    --o-good: #0d7350;
     --o-good-soft: rgba(19, 137, 95, .1);
-    --o-bad: #c9364f;
+    --o-bad: #b52d45;
     --o-bad-soft: rgba(201, 54, 79, .1);
     --o-info: #4c5bd4;
     --o-info-soft: rgba(76, 91, 212, .1);
@@ -70,7 +73,7 @@ body {
 .muted { color: var(--o-muted) !important; }
 .pos { color: var(--o-good) !important; }
 .neg { color: var(--o-bad) !important; }
-a { color: var(--o-accent); }
+a { color: var(--o-accent-text); }
 
 /* shell */
 .o-shell { display: flex; min-height: 100vh; }
@@ -95,7 +98,7 @@ a { color: var(--o-accent); }
 }
 .o-nav a i { font-size: 1.05rem; width: 20px; text-align: center; }
 .o-nav a:hover { background: var(--o-surface-2); color: var(--o-text); }
-.o-nav a.active { background: var(--o-accent-soft); color: var(--o-accent); }
+.o-nav a.active { background: var(--o-accent-soft); color: var(--o-accent-text); }
 .o-sidebar-foot { margin-top: auto; padding: 10px 6px 0; }
 .o-main { flex: 1; min-width: 0; }
 .o-topbar {
@@ -138,13 +141,13 @@ a { color: var(--o-accent); }
 .o-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--o-muted); }
 .o-pill.live { background: var(--o-good-soft); color: var(--o-good); }
 .o-pill.live .dot { background: var(--o-good); box-shadow: 0 0 0 3px var(--o-good-soft); animation: o-pulse 2s infinite; }
-.o-pill.warn { background: var(--o-accent-soft); color: var(--o-accent); }
+.o-pill.warn { background: var(--o-accent-soft); color: var(--o-accent-text); }
 @keyframes o-pulse { 50% { box-shadow: 0 0 0 6px transparent; } }
 .tag {
     font-size: .66rem; font-weight: 700; letter-spacing: .03em; padding: 2px 7px; border-radius: 5px;
     display: inline-block; min-width: 48px; text-align: center;
 }
-.tag-ENTER { background: var(--o-accent-soft); color: var(--o-accent); }
+.tag-ENTER { background: var(--o-accent-soft); color: var(--o-accent-text); }
 .tag-EXIT, .tag-PASS { background: var(--o-good-soft); color: var(--o-good); }
 .tag-SKIP, .tag-ERROR { background: var(--o-bad-soft); color: var(--o-bad); }
 .tag-WAIT { background: var(--o-info-soft); color: var(--o-info); }
@@ -165,7 +168,7 @@ a { color: var(--o-accent); }
 .form-range::-webkit-slider-thumb { background: var(--o-accent); }
 .form-range::-moz-range-thumb { background: var(--o-accent); }
 .o-section { font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .09em; color: var(--o-muted); margin: 18px 0 8px; }
-.btn-check:checked + .btn-seg { background: var(--o-accent-soft); color: var(--o-accent); border-color: var(--o-accent); }
+.btn-check:checked + .btn-seg { background: var(--o-accent-soft); color: var(--o-accent-text); border-color: var(--o-accent); }
 .btn-seg { background: var(--o-surface-2); color: var(--o-text-2); border: 1px solid var(--o-border); font-weight: 500; }
 .btn-seg:hover { color: var(--o-text); }
 
@@ -181,7 +184,7 @@ a { color: var(--o-accent); }
 .o-table tbody tr:hover td { background: var(--o-surface-2); }
 .o-table th.sortable { cursor: pointer; user-select: none; }
 .o-table th.sortable:hover { color: var(--o-text); }
-.o-table th.sorted { color: var(--o-accent); }
+.o-table th.sorted { color: var(--o-accent-text); }
 .o-table th.sorted::after { content: attr(data-dir); padding-left: 4px; }
 .o-scroll { overflow: auto; }
 .o-empty { text-align: center; color: var(--o-muted); padding: 28px 12px; }

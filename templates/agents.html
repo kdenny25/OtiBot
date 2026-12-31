@@ -34,7 +34,7 @@
 {% endblock %}
 
 {% block content %}
-<div id="error" class="alert alert-danger d-none"></div>
+<div id="error" class="alert alert-danger d-none" role="alert"></div>
 <div class="row g-3">
     <div class="col-xl-4">
         <div class="o-card h-100">
@@ -97,7 +97,7 @@
                 <div class="d-flex gap-1"><span class="tag tag-ENTER">ENTER</span><span class="tag tag-PASS">PASS</span>
                     <span class="tag tag-SKIP">SKIP</span><span class="tag tag-WAIT">WAIT</span></div>
             </div>
-            <div class="o-scroll feed">
+            <div class="o-scroll feed" tabindex="0" role="region" aria-label="Agent calls">
                 <table class="o-table mono" style="font-size:.78rem"><tbody id="calls"><tr class="o-skel-row"><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td></tr><tr class="o-skel-row"><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td></tr><tr class="o-skel-row"><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td></tr><tr class="o-skel-row"><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td></tr><tr class="o-skel-row"><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td></tr><tr class="o-skel-row"><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td><td><span class="o-skel w-100"></span></td></tr></tbody></table>
             </div>
         </div>
@@ -312,7 +312,10 @@ function render(s) {
 
 const API = '{{ m.api }}';
 const load = (quiet = true) => O.getJSON(API + '/state', {quiet}).then(render);
-const post = (btn, path) => O.withSpinner(btn, () => O.postJSON(path)).then(() => load()).catch(e => alert(e.message));
+const post = (btn, path) => O.withSpinner(btn, () => O.postJSON(path)).then(() => load()).catch(e => {
+    $('error').textContent = e.message;
+    $('error').classList.remove('d-none');
+});
 
 $('start').onclick = e => post(e.currentTarget, API + '/start');
 $('stop').onclick = e => post(e.currentTarget, API + '/stop');

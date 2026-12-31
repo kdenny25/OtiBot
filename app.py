@@ -8,6 +8,7 @@ from flask_socketio import SocketIO
 from agent_module.routes import init_agents
 from backtest_module.routes import backtest_bp
 from dividend_module.routes import dividends_bp
+from utility.errors import friendly
 
 # Set this variable to "threading", "eventlet" or "gevent" to test the
 # different async modes, or leave it set to None for the application to choose
@@ -70,7 +71,7 @@ def market_api():
     try:
         return jsonify(market_snapshot())
     except Exception as e:
-        return jsonify({'error': str(e)}), 502
+        return jsonify({'error': friendly(e, 'market prices')}), 502
 
 
 if __name__ == '__main__':
