@@ -26,24 +26,24 @@
         <div class="collapse d-lg-block" id="filter-wrap">
         <form class="o-card filters" id="filters">
             <div class="o-section mt-0">Goal</div>
-            <select class="form-select form-select-sm" name="goal">
+            <select class="form-select form-select-sm" name="goal" aria-label="Goal">
                 {% for key, goal in goals.items() %}
                 <option value="{{ key }}" {% if key == 'balanced' %}selected{% endif %}>{{ goal.label }}</option>
                 {% endfor %}
                 <option value="custom">Custom mix</option>
             </select>
             <div id="custom-mix" class="mt-2 d-none">
-                <label class="form-label d-flex justify-content-between">
+                <div class="form-label d-flex justify-content-between" aria-hidden="true">
                     <span>Stock growth</span><span>Dividends</span>
-                </label>
-                <input type="range" class="form-range" name="dividend_weight" min="0" max="1" step="0.05" value="0.5">
+                </div>
+                <input type="range" class="form-range" name="dividend_weight" aria-label="Mix: stock growth to dividends" min="0" max="1" step="0.05" value="0.5">
             </div>
 
             <div class="o-section">Your targets</div>
-            <label class="form-label">Amount to invest ($)</label>
-            <input class="form-control form-control-sm" name="invest_amount" type="number" min="0" step="1000" placeholder="10000">
-            <label class="form-label mt-2">Yearly income target ($)</label>
-            <input class="form-control form-control-sm" name="target_income" type="number" min="0" step="100" placeholder="5000">
+            <label class="form-label" for="f-invest-amount">Amount to invest ($)</label>
+            <input id="f-invest-amount" class="form-control form-control-sm" name="invest_amount" type="number" min="0" step="1000" placeholder="10000">
+            <label class="form-label mt-2" for="f-target-income">Yearly income target ($)</label>
+            <input id="f-target-income" class="form-control form-control-sm" name="target_income" type="number" min="0" step="100" placeholder="5000">
 
             <div class="o-section">Type</div>
             <div class="btn-group btn-group-sm w-100" role="group">
@@ -58,19 +58,19 @@
 
             <div class="o-section">Dividend</div>
             <div class="row g-2">
-                <div class="col"><label class="form-label">Min yield %</label>
-                    <input class="form-control form-control-sm" name="min_yield" data-pct type="number" step="0.1"></div>
-                <div class="col"><label class="form-label">Max yield %</label>
-                    <input class="form-control form-control-sm" name="max_yield" data-pct type="number" step="0.1"></div>
+                <div class="col"><label class="form-label" for="f-min-yield">Min yield %</label>
+                    <input id="f-min-yield" class="form-control form-control-sm" name="min_yield" data-pct type="number" step="0.1"></div>
+                <div class="col"><label class="form-label" for="f-max-yield">Max yield %</label>
+                    <input id="f-max-yield" class="form-control form-control-sm" name="max_yield" data-pct type="number" step="0.1"></div>
             </div>
-            <label class="form-label mt-2">Min 5y dividend growth %/yr</label>
-            <input class="form-control form-control-sm" name="min_dividend_growth" data-pct type="number" step="0.5">
-            <label class="form-label mt-2">Min years of dividend increases</label>
-            <input class="form-control form-control-sm" name="min_years_of_increases" type="number" min="0" step="1">
-            <label class="form-label mt-2">Max payout ratio % (stocks)</label>
-            <input class="form-control form-control-sm" name="max_payout_ratio" data-pct type="number" step="5">
-            <label class="form-label mt-2">Payout frequency</label>
-            <div>
+            <label class="form-label mt-2" for="f-min-dividend-growth">Min 5y dividend growth %/yr</label>
+            <input id="f-min-dividend-growth" class="form-control form-control-sm" name="min_dividend_growth" data-pct type="number" step="0.5">
+            <label class="form-label mt-2" for="f-min-years-of-increases">Min years of dividend increases</label>
+            <input id="f-min-years-of-increases" class="form-control form-control-sm" name="min_years_of_increases" type="number" min="0" step="1">
+            <label class="form-label mt-2" for="f-max-payout-ratio">Max payout ratio % (stocks)</label>
+            <input id="f-max-payout-ratio" class="form-control form-control-sm" name="max_payout_ratio" data-pct type="number" step="5">
+            <div class="form-label mt-2" id="freq-label">Payout frequency</div>
+            <div role="group" aria-labelledby="freq-label">
                 {% for freq in ['Monthly', 'Quarterly', 'Semi-Annual', 'Annual'] %}
                 <div class="form-check form-check-inline">
                     <input class="form-check-input" type="checkbox" name="frequency" value="{{ freq }}" id="f-{{ freq }}">
@@ -80,21 +80,21 @@
             </div>
 
             <div class="o-section">Growth and risk</div>
-            <label class="form-label">Min 5y price growth %/yr</label>
-            <input class="form-control form-control-sm" name="min_price_growth" data-pct type="number" step="0.5">
-            <label class="form-label mt-2">Min 5y total return %/yr</label>
-            <input class="form-control form-control-sm" name="min_total_return" data-pct type="number" step="0.5">
-            <label class="form-label mt-2">Max volatility %</label>
-            <input class="form-control form-control-sm" name="max_volatility" data-pct type="number" step="1">
+            <label class="form-label" for="f-min-price-growth">Min 5y price growth %/yr</label>
+            <input id="f-min-price-growth" class="form-control form-control-sm" name="min_price_growth" data-pct type="number" step="0.5">
+            <label class="form-label mt-2" for="f-min-total-return">Min 5y total return %/yr</label>
+            <input id="f-min-total-return" class="form-control form-control-sm" name="min_total_return" data-pct type="number" step="0.5">
+            <label class="form-label mt-2" for="f-max-volatility">Max volatility %</label>
+            <input id="f-max-volatility" class="form-control form-control-sm" name="max_volatility" data-pct type="number" step="1">
 
             <div class="o-section">Fees and size</div>
-            <label class="form-label">Max ETF expense ratio %</label>
-            <input class="form-control form-control-sm" name="max_expense_ratio" data-pct type="number" step="0.01">
-            <label class="form-label mt-2">Min market cap / AUM ($B)</label>
-            <input class="form-control form-control-sm" name="min_size" data-billions type="number" step="1">
+            <label class="form-label" for="f-max-expense-ratio">Max ETF expense ratio %</label>
+            <input id="f-max-expense-ratio" class="form-control form-control-sm" name="max_expense_ratio" data-pct type="number" step="0.01">
+            <label class="form-label mt-2" for="f-min-size">Min market cap / AUM ($B)</label>
+            <input id="f-min-size" class="form-control form-control-sm" name="min_size" data-billions type="number" step="1">
 
             <div class="o-section">Sector / category</div>
-            <select class="form-select form-select-sm" name="sector" multiple size="6" id="sectors"></select>
+            <select class="form-select form-select-sm" name="sector" multiple size="6" id="sectors" aria-label="Sectors and categories"></select>
             <button type="button" class="btn btn-ghost btn-sm w-100 mt-3" id="reset"><i class="bi bi-x-circle me-1"></i> Reset filters</button>
         </form>
         </div>

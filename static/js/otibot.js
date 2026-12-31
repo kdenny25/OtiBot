@@ -24,7 +24,9 @@ O.getJSON = async (url, options = {}) => {
     const {quiet, ...fetchOptions} = options;
     if (!quiet) O.busy(1);
     try {
-        const res = await fetch(url, fetchOptions);
+        let res;
+        try { res = await fetch(url, fetchOptions); }
+        catch (e) { throw new Error("Couldn't reach the OtiBot server. Check that it is still running, then try again."); }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || res.statusText);
         return data;

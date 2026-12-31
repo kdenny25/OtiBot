@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% block title %}Tune {{ m.title|lower }} agents{% endblock %}
 {% block page_title %}Tune {{ m.title|lower }} agents{% endblock %}
-{% block page_sub %}Test agent settings on weeks of past {{ 'stock' if m.key == 'stocks' else 'crypto' }} candles, then use the winners for live paper trading.{% endblock %}
+{% block page_sub %}Test agent settings on weeks of past {{ 'stock' if m.key == 'stocks' else 'crypto' }} candles, then give the winners to your paper agents.{% endblock %}
 {% block actions %}
 <a href="{{ m.page }}" class="btn btn-ghost"><i class="bi bi-robot me-1"></i> Agents</a>
 {% endblock %}
@@ -13,6 +13,11 @@
     .form-switch .o-help { margin-left: 0; }
     /* each field gets the full width while its explanation shows */
     #form.show-help .row > .col-6 { flex: 0 0 100%; max-width: 100%; }
+    /* Run stays on screen while the settings scroll */
+    .o-run-bar { position: sticky; bottom: 0; z-index: 3; margin: 24px -20px -18px; padding: 12px 20px 16px;
+        background: var(--o-surface); border-top: 1px solid var(--o-border); border-radius: 0 0 14px 14px; }
+    #preset-undo .btn-link { color: var(--o-accent-text); font-weight: 600; }
+    .btn-seg[aria-pressed="true"] { background: var(--o-accent-soft); color: var(--o-accent-text); border-color: var(--o-accent); }
 </style>
 {% endblock %}
 
@@ -23,11 +28,13 @@
             <div class="d-flex justify-content-end mb-2">
                 <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-2" id="help-toggle"><i class="bi bi-question-circle me-1"></i><span>Hide help</span></button>
             </div>
-            <div class="d-flex gap-1 mb-1">
-                <button type="button" class="btn btn-ghost btn-sm flex-fill px-1" data-preset="recommended" title="Every new rule on">Recommended</button>
-                <button type="button" class="btn btn-ghost btn-sm flex-fill px-1" data-preset="live" title="What the agents use now">Live</button>
-                <button type="button" class="btn btn-ghost btn-sm flex-fill px-1" data-preset="baseline" title="The rules before these changes">Original</button>
+            <div class="small text-2 mb-1" id="preset-label">Start from</div>
+            <div class="d-flex gap-1 mb-1" role="group" aria-labelledby="preset-label">
+                <button type="button" class="btn btn-seg btn-sm flex-fill px-1" aria-pressed="false" data-preset="recommended" title="Every new rule on">Recommended</button>
+                <button type="button" class="btn btn-seg btn-sm flex-fill px-1" aria-pressed="false" data-preset="live" title="What your paper agents use now">Current</button>
+                <button type="button" class="btn btn-seg btn-sm flex-fill px-1" aria-pressed="false" data-preset="baseline" title="The rules before these changes">Original</button>
             </div>
+            <div class="small text-2 d-none" id="preset-undo" role="status"></div>
             <div class="o-help" data-help-for="presets"></div>
 
             <div class="o-section">Cut costs</div>
@@ -44,17 +51,17 @@
             </div>
 
             <div class="o-section">Entry rule</div>
-            <select class="form-select" name="entry_signal" id="entry_signal">
+            <select class="form-select" name="entry_signal" id="entry_signal" aria-label="Entry rule">
                 <option value="spike">Volume spikes</option>
                 <option value="dip">Quiet dips</option>
             </select>
             <div class="row g-2 mt-1" data-entry="dip">
-                <div class="col-6"><label class="form-label">Band length</label>
-                    <input class="form-control" type="number" name="dip_window" min="5" max="200" step="1"></div>
-                <div class="col-6"><label class="form-label">Band width (std devs)</label>
-                    <input class="form-control" type="number" name="dip_std" min="0.5" max="4" step="0.25"></div>
-                <div class="col-12"><label class="form-label">Under the band by %</label>
-                    <input class="form-control" type="number" name="dip_below" data-pct min="0" step="0.25" title="0 is just under"></div>
+                <div class="col-6"><label class="form-label" for="f-dip-window">Band length</label>
+                    <input id="f-dip-window" class="form-control" type="number" name="dip_window" min="5" max="200" step="1"></div>
+                <div class="col-6"><label class="form-label" for="f-dip-std">Band width (std devs)</label>
+                    <input id="f-dip-std" class="form-control" type="number" name="dip_std" min="0.5" max="4" step="0.25"></div>
+                <div class="col-12"><label class="form-label" for="f-dip-below">Under the band by %</label>
+                    <input id="f-dip-below" class="form-control" type="number" name="dip_below" data-pct min="0" step="0.25" title="0 is just under"></div>
             </div>
 
             <div class="o-section" data-entry="spike">Better entries</div>
@@ -63,12 +70,12 @@
                 <label class="form-check-label small" for="confirm_spike">Wait for the next candle to hold the spike</label>
             </div>
             <div class="row g-2 mt-1">
-                <div class="col-6" data-entry="spike"><label class="form-label">Skip if up over %</label>
-                    <input class="form-control" type="number" name="max_entry_move" data-pct min="0" step="0.25" title="0 turns it off"></div>
-                <div class="col-6"><label class="form-label">Min spike ×</label>
-                    <input class="form-control" type="number" name="min_spike" min="1" step="0.5"></div>
-                <div class="col-12"><label class="form-label">Candle size</label>
-                    <select class="form-select" name="candle_interval">
+                <div class="col-6" data-entry="spike"><label class="form-label" for="f-max-entry-move">Skip if up over %</label>
+                    <input id="f-max-entry-move" class="form-control" type="number" name="max_entry_move" data-pct min="0" step="0.25" title="0 turns it off"></div>
+                <div class="col-6"><label class="form-label" for="f-min-spike">Min spike ×</label>
+                    <input id="f-min-spike" class="form-control" type="number" name="min_spike" min="1" step="0.5"></div>
+                <div class="col-12"><label class="form-label" for="f-candle-interval">Candle size</label>
+                    <select id="f-candle-interval" class="form-select" name="candle_interval">
                         <option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60">1 hour</option>
                     </select></div>
             </div>
@@ -90,45 +97,45 @@
                 <label class="form-check-label small" for="flat_at_close">Close every trade before the 4:00 PM bell</label>
             </div>
             <div class="row g-2 mt-1">
-                <div class="col-12"><label class="form-label">No new trades after the open for (min)</label>
-                    <input class="form-control" type="number" name="skip_open_minutes" min="0" max="120" step="5"></div>
+                <div class="col-12"><label class="form-label" for="f-skip-open-minutes">No new trades after the open for (min)</label>
+                    <input id="f-skip-open-minutes" class="form-control" type="number" name="skip_open_minutes" min="0" max="120" step="5"></div>
             </div>
             {% endif %}
 
             <div class="o-section">Exits</div>
             <div class="row g-2">
-                <div class="col-6"><label class="form-label">Take profit %</label>
-                    <input class="form-control" type="number" name="take_profit" data-pct min="0.25" step="0.25"></div>
-                <div class="col-6"><label class="form-label">Stop loss %</label>
-                    <input class="form-control" type="number" name="stop_loss" data-pct min="0.25" step="0.25"></div>
-                <div class="col-6"><label class="form-label">Trail after up %</label>
-                    <input class="form-control" type="number" name="trail_trigger" data-pct min="0" step="0.25"></div>
-                <div class="col-6"><label class="form-label">Trail distance %</label>
-                    <input class="form-control" type="number" name="trail_pct" data-pct min="0.25" step="0.25"></div>
-                <div class="col-6"><label class="form-label">Flat after (min)</label>
-                    <input class="form-control" type="number" name="stale_minutes" min="0" step="15" title="0 turns it off"></div>
-                <div class="col-6"><label class="form-label">Flat is under %</label>
-                    <input class="form-control" type="number" name="stale_move" data-pct min="0" step="0.25"></div>
-                <div class="col-12"><label class="form-label">Max hold (min)</label>
-                    <input class="form-control" type="number" name="max_hold_minutes" min="15" step="15"></div>
+                <div class="col-6"><label class="form-label" for="f-take-profit">Take profit %</label>
+                    <input id="f-take-profit" class="form-control" type="number" name="take_profit" data-pct min="0.25" step="0.25"></div>
+                <div class="col-6"><label class="form-label" for="f-stop-loss">Stop loss %</label>
+                    <input id="f-stop-loss" class="form-control" type="number" name="stop_loss" data-pct min="0.25" step="0.25"></div>
+                <div class="col-6"><label class="form-label" for="f-trail-trigger">Trail after up %</label>
+                    <input id="f-trail-trigger" class="form-control" type="number" name="trail_trigger" data-pct min="0" step="0.25"></div>
+                <div class="col-6"><label class="form-label" for="f-trail-pct">Trail distance %</label>
+                    <input id="f-trail-pct" class="form-control" type="number" name="trail_pct" data-pct min="0.25" step="0.25"></div>
+                <div class="col-6"><label class="form-label" for="f-stale-minutes">Flat after (min)</label>
+                    <input id="f-stale-minutes" class="form-control" type="number" name="stale_minutes" min="0" step="15" title="0 turns it off"></div>
+                <div class="col-6"><label class="form-label" for="f-stale-move">Flat is under %</label>
+                    <input id="f-stale-move" class="form-control" type="number" name="stale_move" data-pct min="0" step="0.25"></div>
+                <div class="col-12"><label class="form-label" for="f-max-hold-minutes">Max hold (min)</label>
+                    <input id="f-max-hold-minutes" class="form-control" type="number" name="max_hold_minutes" min="15" step="15"></div>
             </div>
 
             <div class="o-section">Fewer trades</div>
             <div class="row g-2">
-                <div class="col-6"><label class="form-label">Max trades a day</label>
-                    <input class="form-control" type="number" name="max_trades_per_day" min="0" max="200" step="1" title="0 is no limit"></div>
-                <div class="col-6"><label class="form-label">Rest after a loss (min)</label>
-                    <input class="form-control" type="number" name="loss_cooldown_minutes" min="0" step="15" title="0 turns it off"></div>
+                <div class="col-6"><label class="form-label" for="f-max-trades-per-day">Max trades a day</label>
+                    <input id="f-max-trades-per-day" class="form-control" type="number" name="max_trades_per_day" min="0" max="200" step="1" title="0 is no limit"></div>
+                <div class="col-6"><label class="form-label" for="f-loss-cooldown-minutes">Rest after a loss (min)</label>
+                    <input id="f-loss-cooldown-minutes" class="form-control" type="number" name="loss_cooldown_minutes" min="0" step="15" title="0 turns it off"></div>
             </div>
 
             <div class="o-section">Size</div>
             <div class="row g-2">
-                <div class="col-6"><label class="form-label">Max open</label>
-                    <input class="form-control" type="number" name="max_open_positions" min="1" max="20" step="1"></div>
-                <div class="col-6"><label class="form-label">Per trade %</label>
-                    <input class="form-control" type="number" name="max_position_pct" data-pct min="1" max="100" step="1"></div>
-                <div class="col-12"><label class="form-label">Assumed spread % <span class="muted fw-normal">· history has no quotes</span></label>
-                    <input class="form-control" type="number" name="spread" min="0" step="0.01" value="{{ '%g' % (m.spread * 100) }}"></div>
+                <div class="col-6"><label class="form-label" for="f-max-open-positions">Max open</label>
+                    <input id="f-max-open-positions" class="form-control" type="number" name="max_open_positions" min="1" max="20" step="1"></div>
+                <div class="col-6"><label class="form-label" for="f-max-position-pct">Per trade %</label>
+                    <input id="f-max-position-pct" class="form-control" type="number" name="max_position_pct" data-pct min="1" max="100" step="1"></div>
+                <div class="col-12"><label class="form-label" for="f-spread">Assumed spread % <span class="muted fw-normal">· history has no quotes</span></label>
+                    <input id="f-spread" class="form-control" type="number" name="spread" min="0" step="0.01" value="{{ '%g' % (m.spread * 100) }}"></div>
             </div>
 
             <div class="o-section">Honest testing</div>
@@ -137,7 +144,9 @@
                 <label class="form-check-label small" for="holdout">Tune on the first two thirds, keep the last third unseen</label>
             </div>
 
-            <button class="btn btn-accent w-100 mt-4" type="submit" id="run"><i class="bi bi-play-fill me-1"></i> Run backtest</button>
+            <div class="o-run-bar">
+                <button class="btn btn-accent w-100" type="submit" id="run"><i class="bi bi-play-fill me-1"></i> Run backtest</button>
+            </div>
         </form>
     </div>
 
@@ -149,7 +158,7 @@
                     <div class="small text-2" id="hist-info"><span class="o-skel" style="width:16em">&nbsp;</span></div>
                 </div>
                 <div class="d-flex gap-2 align-items-center">
-                    <select class="form-select form-select-sm" id="days" style="width:auto">
+                    <select class="form-select form-select-sm" id="days" style="width:auto" aria-label="Days of history">
                         {% for d in m.days %}<option value="{{ d }}" {{ 'selected' if d == 30 }}>{{ d }} days</option>{% endfor %}
                     </select>
                     <button class="btn btn-ghost btn-sm text-nowrap" id="download"><i class="bi bi-cloud-download me-1"></i> Download</button>
@@ -164,7 +173,7 @@
             </div>
         </div>
 
-        <div id="error" class="alert alert-danger d-none"></div>
+        <div id="error" class="alert alert-danger d-none" role="alert"></div>
         <div id="empty" class="o-card">
             <div class="o-empty py-5">
                 <i class="bi bi-sliders"></i>
@@ -196,8 +205,8 @@
                 </div>
                 <div id="chart"></div>
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top" style="border-color: var(--o-border) !important">
-                    <div class="small text-2" id="apply-note">Happy with these? The live agents switch over on their next scan.</div>
-                    <button class="btn btn-accent" id="apply"><i class="bi bi-check2-circle me-1"></i> Use for live agents</button>
+                    <div class="small text-2" id="apply-note">Happy with these? Your paper agents switch over on their next scan.</div>
+                    <button class="btn btn-accent" id="apply"><i class="bi bi-check2-circle me-1"></i> Use for paper agents</button>
                 </div>
             </div>
             <div class="o-card mb-3" id="luck-card">
@@ -319,7 +328,7 @@ let presets = {}, poll;
 
 // what each setting does, shown under it while help is on
 const HELP = {
-    presets: 'Recommended turns every new rule on. Live loads what your agents use now. Original loads the rules from before these changes.',
+    presets: 'Recommended turns every new rule on. Current loads what your paper agents use now. Original loads the rules from before these changes. The highlighted one is loaded; editing any setting clears it.',
     venue: 'Which broker\'s fees the backtest and the paper agents charge. Prices still come from the same candles, so this shows what the broker alone changes. Binance.US, Alpaca and Interactive Brokers do not let you short crypto, so shorts there are hypothetical.',
     limit_orders: 'Buys with a limit order at the current bid instead of paying the ask. The broker charges its lower maker fee instead of its taker fee and there is no slippage. The catch: if the price keeps rising, the order never fills and is cancelled after 5 minutes. Take profit also waits as a limit order. Stop losses still sell at market, so they always get out.',
     trail_covers_costs: 'The trailing stop normally turns on as soon as a trade is up by "Trail after up". With this on, it waits until the stop would sell above the entry price plus fees, so a trailing stop exit is never a loss.',
@@ -437,6 +446,8 @@ function showHistory(h) {
     if (h.error) $('hist-info').textContent = `Last download failed: ${h.error}`;
     $('hist-box').classList.toggle('d-none', !h.running);
     $('download').disabled = h.running;
+    $('download').classList.toggle('btn-accent', !info);
+    $('download').classList.toggle('btn-ghost', !!info);
     if (h.running) {
         const bar = $('hist-bar');
         bar.classList.toggle('indeterminate', !h.total);
@@ -710,7 +721,24 @@ form.addEventListener('submit', async e => {
     }
 });
 
-document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => fill(presets[b.dataset.preset]));
+let undoTimer = null;
+function markPreset(key) {
+    document.querySelectorAll('[data-preset]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.preset === key)));
+}
+function loadPreset(key, label) {
+    const before = read();
+    fill(presets[key]);
+    markPreset(key);
+    const box = $('preset-undo');
+    box.innerHTML = `Loaded ${label}. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="undo-preset">Undo</button>`;
+    box.classList.remove('d-none');
+    $('undo-preset').onclick = () => { fill(before); markPreset(null); box.classList.add('d-none'); };
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => box.classList.add('d-none'), 10000);
+}
+document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => loadPreset(b.dataset.preset, b.textContent.trim()));
+// any hand edit means the settings no longer match a preset
+form.addEventListener('input', e => { if (e.target.name && e.target.name !== 'spread' && e.target.name !== 'holdout') markPreset(null); });
 
 $('download').onclick = async () => {
     showHistory({running: true, info: null});
@@ -719,11 +747,16 @@ $('download').onclick = async () => {
 };
 
 $('apply').onclick = () => O.withSpinner($('apply'), async () => {
-    const r = await O.postJSON(API + '/settings', read());
+    let r;
+    try { r = await O.postJSON(API + '/settings', read()); }
+    catch (err) {
+        $('apply-note').innerHTML = `<i class="bi bi-exclamation-triangle-fill neg me-1"></i>Couldn't save: ${O.esc(err.message)}`;
+        return;
+    }
     presets.live = r.live;
     const n = Object.keys(r.changed).length;
     $('apply-note').innerHTML = `<i class="bi bi-check-circle-fill pos me-1"></i>` +
-        (n ? `${n} setting${n > 1 ? 's' : ''} changed. The live agents use them from their next scan.` : 'The live agents already use these settings.');
+        (n ? `${n} setting${n > 1 ? 's' : ''} changed. Your paper agents use them from their next scan.` : 'Your paper agents already use these settings.');
 });
 
 form.venue.addEventListener('change', showVenue);
@@ -739,6 +772,7 @@ O.getJSON(API + '/settings').then(s => {
     presets = s;
     form.venue.innerHTML = Object.entries(s.venues).map(([k, v]) => `<option value="${k}">${O.esc(v.label)}</option>`).join('');
     fill(s.recommended);
+    markPreset('recommended');
 });
 loadHistory().then(() => O.ready());
 </script>

@@ -5,6 +5,7 @@ from flask import Blueprint, jsonify, render_template, request
 
 from dividend_module import dividend_data
 from dividend_module.screener import GOALS, screen
+from utility.errors import friendly
 
 dividends_bp = Blueprint('dividends', __name__)
 
@@ -64,7 +65,7 @@ def _run_refresh():
         dividend_data.refresh(progress=_progress)
         _refresh_state['error'] = None
     except Exception as e:
-        _refresh_state['error'] = str(e)
+        _refresh_state['error'] = friendly(e, 'dividend refresh')
     finally:
         _refresh_state['running'] = False
 

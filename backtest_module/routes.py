@@ -7,6 +7,7 @@ from flask import Blueprint, jsonify, render_template, request
 
 from backtest_module.backtest import backtest
 from backtest_module.strategies import STRATEGIES, build, catalog
+from utility.errors import friendly
 
 backtest_bp = Blueprint('backtest', __name__)
 
@@ -187,7 +188,7 @@ def backtest_run():
     try:
         return jsonify(run_backtest(request.get_json(force=True) or {}))
     except Exception as e:
-        return jsonify({'error': str(e)}), 400
+        return jsonify({'error': friendly(e, 'backtest')}), 400
 
 
 @backtest_bp.route('/api/backtest/last')

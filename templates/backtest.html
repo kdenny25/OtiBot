@@ -8,7 +8,7 @@
     <div class="col-lg-4 col-xl-3">
         <form class="o-card" id="form" autocomplete="off">
             <div class="o-section mt-0">Strategy</div>
-            <select class="form-select" name="strategy" id="strategy"></select>
+            <select class="form-select" name="strategy" id="strategy" aria-label="Strategy"></select>
             <div class="small text-2 mt-2" id="strategy-desc"></div>
             <div class="row g-2 mt-1" id="params"></div>
 
@@ -22,13 +22,13 @@
             <div class="small muted mb-2" id="source-hint"></div>
             <div class="row g-2">
                 <div class="col-7">
-                    <label class="form-label">{{ m.noun }}</label>
-                    <input class="form-control" name="pair" list="pairs" value="{{ m.pair }}">
+                    <label class="form-label" for="f-pair">{{ m.noun }}</label>
+                    <input id="f-pair" class="form-control" name="pair" list="pairs" value="{{ m.pair }}">
                     <datalist id="pairs">{% for p in m.pairs %}<option value="{{ p }}">{% endfor %}</datalist>
                 </div>
                 <div class="col-5">
-                    <label class="form-label">Candles</label>
-                    <select class="form-select" name="interval">
+                    <label class="form-label" for="f-interval">Candles</label>
+                    <select id="f-interval" class="form-select" name="interval">
                         {% for i in m.intervals %}
                         <option value="{{ i }}" {{ 'selected' if i == m.interval }}>{{ i ~ 'm' if i < 60 else (i // 60) ~ 'h' if i < 1440 else '1d' }}</option>
                         {% endfor %}
@@ -36,25 +36,25 @@
                 </div>
             </div>
             <div class="row g-2 mt-0" id="dates">
-                <div class="col-6"><label class="form-label">From</label><input class="form-control" type="date" name="start"></div>
-                <div class="col-6"><label class="form-label">To</label><input class="form-control" type="date" name="end"></div>
+                <div class="col-6"><label class="form-label" for="f-start">From</label><input id="f-start" class="form-control" type="date" name="start"></div>
+                <div class="col-6"><label class="form-label" for="f-end">To</label><input id="f-end" class="form-control" type="date" name="end"></div>
             </div>
 
             <div class="o-section">Account</div>
             <div class="row g-2">
-                <div class="col-12"><label class="form-label">Starting capital ($)</label>
-                    <input class="form-control" type="number" name="capital" value="10000" min="100" step="100"></div>
-                <div class="col-6"><label class="form-label">Fee per fill %</label>
-                    <input class="form-control" type="number" name="fee" value="{{ m.fee }}" min="0" step="0.01"></div>
-                <div class="col-6"><label class="form-label">Slippage %</label>
-                    <input class="form-control" type="number" name="slippage" value="{{ m.slippage }}" min="0" step="0.01"></div>
+                <div class="col-12"><label class="form-label" for="f-capital">Starting capital ($)</label>
+                    <input id="f-capital" class="form-control" type="number" name="capital" value="10000" min="100" step="100"></div>
+                <div class="col-6"><label class="form-label" for="f-fee">Fee per fill %</label>
+                    <input id="f-fee" class="form-control" type="number" name="fee" value="{{ m.fee }}" min="0" step="0.01"></div>
+                <div class="col-6"><label class="form-label" for="f-slippage">Slippage %</label>
+                    <input id="f-slippage" class="form-control" type="number" name="slippage" value="{{ m.slippage }}" min="0" step="0.01"></div>
             </div>
             <div class="form-check form-switch mt-3">
                 <input class="form-check-input" type="checkbox" name="allow_short" id="allow-short">
                 <label class="form-check-label small" for="allow-short">Allow shorts on sell signals</label>
             </div>
-            <label class="form-label mt-2">Check consistency across</label>
-            <select class="form-select" name="windows">
+            <label class="form-label mt-2" for="f-windows">Check consistency across</label>
+            <select id="f-windows" class="form-select" name="windows">
                 <option value="0">Whole period only</option>
                 <option value="2">2 back-to-back periods</option>
                 <option value="4" selected>4 back-to-back periods</option>
@@ -68,7 +68,7 @@
     </div>
 
     <div class="col-lg-8 col-xl-9">
-        <div id="error" class="alert alert-danger d-none"></div>
+        <div id="error" class="alert alert-danger d-none" role="alert"></div>
         <div id="empty" class="o-card">
             <div class="o-empty py-5">
                 <i class="bi bi-graph-up-arrow"></i>
@@ -146,8 +146,8 @@ function showParams() {
     const s = strategies.find(s => s.key === form.strategy.value);
     $('strategy-desc').textContent = s.description;
     $('params').innerHTML = s.params.map(p => `
-        <div class="col-6"><label class="form-label">${O.esc(p.label)}</label>
-        <input class="form-control" type="number" data-param="${p.name}" value="${p.default}" min="${p.min}" max="${p.max}" step="${p.step}"></div>`).join('');
+        <div class="col-6"><label class="form-label" for="p-${p.name}">${O.esc(p.label)}</label>
+        <input id="p-${p.name}" class="form-control" type="number" data-param="${p.name}" value="${p.default}" min="${p.min}" max="${p.max}" step="${p.step}"></div>`).join('');
 }
 
 function showSource() {
