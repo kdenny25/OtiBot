@@ -179,3 +179,24 @@ sleep while the market is closed. Each section keeps its own paper account
 in `agent_module/data/agents.db` and `agents_stocks.db`. Set
 `STOCK_AGENTS_AUTOSTART=1` to start the stock agents with the app, like
 `AGENTS_AUTOSTART` for crypto.
+
+# Is it luck?
+
+The tuning page scores settings the way TradingAgentStack's
+[Strategy Lab](https://tradingagentstack.com/algo-strategies/) scores bots
+before calling one a Candidate (`agent_module/checks.py`):
+
+- **Honest testing**, on by default: the backtest, broker and setting tables
+  use only the first two thirds of the history, and the luck tests run once
+  on the last third, which the settings never saw.
+- **30+ trades**, **still up with double fees, slippage and spread**,
+  **beats holding the same pairs or stocks**, **beats 95% of 1,000
+  random-entry twins** (each real trade moved to a random start, same
+  pair, side, size, fees and time held), **no day over 40% of the profit**
+  and **fees under half of the profit before fees**.
+
+Two settings cut trading: **max trades a day** and **rest after a loss**
+(no new trade in a pair for a while after it lost). The **entry rule** can
+switch from volume spikes to **quiet dips**: a close under the lower
+Bollinger band on ordinary volume, long only, the kind of bot that led the
+Strategy Lab's spot board in late 2026.

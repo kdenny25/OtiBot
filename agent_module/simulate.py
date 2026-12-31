@@ -16,7 +16,7 @@ import pandas as pd
 
 from agent_module import sessions
 from agent_module.config import AgentConfig
-from agent_module.rules import SIDES, margin_cost, order_fee, round_trip_cost, spike_signals
+from agent_module.rules import SIDES, entry_signals, margin_cost, order_fee, round_trip_cost
 from backtest_module.evaluations import max_drawdown, trade_stats
 
 DAY_CANDLES = 24 * 60           # minutes in a crypto day
@@ -44,7 +44,7 @@ def _arrays(df, times, config):
     filled = df.reset_index()
     filled['volume'] = filled['volume'].fillna(0)
     filled = filled.ffill()
-    signals = spike_signals(filled, config)
+    signals = entry_signals(filled, config)
     signals.index = times
     traded = df['close'].notna().to_numpy()
     side = np.array([SIDES.get(s, 0) for s in signals['signal']]) * traded
@@ -54,7 +54,7 @@ def _arrays(df, times, config):
     return {'open': df['open'].to_numpy(), 'high': df['high'].to_numpy(),
             'low': df['low'].to_numpy(), 'close': df['close'].to_numpy(),
             'traded': traded, 'side': side,
-            'spike': signals['spike'].to_numpy(),
+            'score': signals['score'].to_numpy(),
             'volume_24h': volume_usd.rolling(window, min_periods=1).sum().to_numpy()}
 
 
@@ -106,6 +106,13 @@ def simulate(candles, config=None, btc=None, spread=0.001):
     else:
         allowed = {1: np.ones(len(times), bool), -1: np.ones(len(times), bool)}
 
+    # the day each candle trades on, for the daily trade limit
+    day_of = flags['day'] if stocks else times.normalize()
+    day_of = np.asarray(day_of)
+    entries_on = {}
+    cooldown = -(-c.loss_cooldown_minutes // c.candle_interval) if c.loss_cooldown_minutes else 0
+    blocked_until = {}
+
     half = spread / 2
     step = c.candle_interval * 60
     wait = max(1, round(c.limit_wait_minutes / c.candle_interval))
@@ -128,11 +135,14 @@ def simulate(candles, config=None, btc=None, spread=0.001):
         if side == -1:
             fee += margin_cost(c, pos['cost'], (i - pos['entry_i'] + 1) * step)
         cash += proceeds - fee
+        pnl = proceeds - fee - pos['cost'] - pos['fees']
+        if cooldown and pnl < 0:
+            blocked_until[name] = i + cooldown
         trades.append({'symbol': name, 'side': 'long' if side == 1 else 'short',
                        'entry_time': times[pos['entry_i']].isoformat(),
                        'exit_time': times[i].isoformat(), 'entry_price': pos['entry_price'],
-                       'exit_price': fill, 'fees': pos['fees'] + fee,
-                       'pnl': proceeds - fee - pos['cost'] - pos['fees'], 'reason': reason})
+                       'exit_price': fill, 'fees': pos['fees'] + fee, 'cost': pos['cost'],
+                       'pnl': pnl, 'reason': reason})
 
     def open_position(name, i, side, fill, value, maker, first_i):
         nonlocal cash
@@ -149,20 +159,23 @@ def simulate(candles, config=None, btc=None, spread=0.001):
             value_now = cash + sum(value_of(p, data[n]['close'][i - 1]) for n, p in positions.items()
                                    if not np.isnan(data[n]['close'][i - 1]))
             ranked = sorted((n for n in data if data[n]['side'][i - 1]),
-                            key=lambda n: -data[n]['spike'][i - 1])
+                            key=lambda n: -data[n]['score'][i - 1])
             for name in ranked:
                 d = data[name]
                 side = int(d['side'][i - 1])
                 if (name in positions or name in orders or not allowed[side][i - 1] or not d['traded'][i]
                         or not can_enter[i]
                         or d['volume_24h'][i - 1] < c.min_quote_volume
-                        or len(positions) + len(orders) >= c.max_open_positions):
+                        or len(positions) + len(orders) >= c.max_open_positions
+                        or blocked_until.get(name, -1) >= i
+                        or (c.max_trades_per_day and entries_on.get(day_of[i], 0) >= c.max_trades_per_day)):
                     continue
                 reserved = sum(o['value'] * (1 + c.maker_fee) for o in orders.values())
                 value = min(value_now * c.risk_per_trade / c.stop_loss, value_now * c.max_position_pct,
                             (cash - reserved) / (1 + c.taker_fee))
                 if value < 10:
                     continue
+                entries_on[day_of[i]] = entries_on.get(day_of[i], 0) + 1
                 if c.limit_orders:
                     # a buy waits at the bid, a short at the ask
                     orders[name] = {'side': side, 'price': d['close'][i - 1] * (1 - side * half),
@@ -239,7 +252,7 @@ def simulate(candles, config=None, btc=None, spread=0.001):
 
 def _summary(c, times, equity, trades):
     df = pd.DataFrame(trades, columns=['symbol', 'side', 'entry_time', 'exit_time', 'entry_price',
-                                       'exit_price', 'fees', 'pnl', 'reason'])
+                                       'exit_price', 'fees', 'cost', 'pnl', 'reason'])
     stats = trade_stats(df)
     wins, losses = df.loc[df['pnl'] > 0, 'pnl'], df.loc[df['pnl'] < 0, 'pnl']
     curve = pd.Series(equity)

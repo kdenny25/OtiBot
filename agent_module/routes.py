@@ -7,7 +7,7 @@ import time
 
 from flask import Blueprint, jsonify, render_template, request
 
-from agent_module.config import AgentConfig, CANDLE_SIZES, VENUES, presets
+from agent_module.config import AgentConfig, CANDLE_SIZES, SPIKE_ONLY, VENUES, presets
 from agent_module.markets import CRYPTO, STOCKS
 
 
@@ -109,6 +109,13 @@ def _downsample(points):
     return points[::step] + ([points[-1]] if (len(points) - 1) % step else [])
 
 
+def _days(candles):
+    """ Days the candles span. """
+    first = min(df['time'].min() for df in candles.values())
+    last = max(df['time'].max() for df in candles.values())
+    return round((last - first).total_seconds() / 86400, 1)
+
+
 def _blueprint_name(market):
     # crypto keeps the original name so its endpoints (agents.agents_page) don't change
     return 'agents' if market is CRYPTO else 'stock_agents'
@@ -133,12 +140,21 @@ def make_blueprint(market, runner):
             raise ValueError(f'candle size must be one of {CANDLE_SIZES} minutes')
         return config
 
-    def sim_request():
-        """ :return: (candles, settings, spread) from the request, or raises ValueError """
+    def sim_request(part=None):
+        """
+        :param:
+            part (str): which part of the history to use, else the request's
+                        holdout: true tunes on the first two thirds only
+        :return: (candles, settings, spread) from the request, or raises ValueError
+        """
+        from agent_module.checks import window
         candles = market.history.load()
         if not candles:
             raise ValueError('Download candle history first')
         body = request.get_json(force=True) or {}
+        candles = window(candles, part or ('tune' if body.get('holdout') else 'all'))
+        if not candles:
+            raise ValueError('Not enough history to hold any back')
         settings = {k: v for k, v in (body.get('settings') or {}).items() if k in tunable}
         try:
             make_config(settings)
@@ -283,9 +299,11 @@ def make_blueprint(market, runner):
         current = summary(simulate(candles, test, spread=spread))
         rows = []
         for key, on_value in impact.items():
-            on = bool(getattr(test, key))
+            if test.entry_signal == 'dip' and key in SPIKE_ONLY:
+                continue
+            on = getattr(test, key) != baseline[key]
             other = baseline[key] if on else on_value
-            rows.append({'setting': key, 'on': on,
+            rows.append({'setting': key, 'on': on, 'value': other,
                          'other': summary(simulate(candles, make_config({**settings, key: other}), spread=spread))})
         for size in CANDLE_SIZES:
             if size != test.candle_interval:
@@ -293,6 +311,39 @@ def make_blueprint(market, runner):
                              'other': summary(simulate(candles, make_config({**settings, 'candle_interval': size}),
                                                        spread=spread))})
         return jsonify({'current': current, 'rows': rows})
+
+    @bp.route(api + '/checks', methods=['POST'])
+    def agents_checks():
+        """
+        Is it luck? With holdout on, runs the settings on the days held back
+        while tuning, then scores that run with the Strategy Lab's tests:
+        random-entry twins, double costs, the best day's share, holding the
+        same coins and the share fees take.
+        """
+        from agent_module.checks import cut_time, run_checks
+        from agent_module.simulate import simulate
+        try:
+            candles, settings, spread = sim_request('all')
+        except ValueError as e:
+            return jsonify({'error': str(e)}), 400
+        holdout = bool((request.get_json(force=True) or {}).get('holdout'))
+        config = make_config(settings)
+        out = {'holdout': holdout}
+        if holdout:
+            tune, unseen = sim_request('tune')[0], sim_request('unseen')[0]
+            if not unseen:
+                return jsonify({'error': 'Not enough history to hold any back'}), 400
+            seen = simulate(tune, config, spread=spread)
+            result = simulate(unseen, config, spread=spread)
+            out['tune'] = {**seen['stats'], 'days': _days(tune)}
+            out['unseen'] = {**result['stats'], 'days': _days(unseen)}
+            out['cut'] = cut_time(candles).isoformat()
+            candles = unseen
+        else:
+            result = simulate(candles, config, spread=spread)
+        out.update(run_checks(candles, config, spread, result))
+        out['days'] = _days(candles)
+        return jsonify(out)
 
     @bp.route(api + '/venues', methods=['POST'])
     def agents_venues():

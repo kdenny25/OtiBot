@@ -6,7 +6,12 @@ import numpy as np
 import pandas as pd
 
 PASS, SHORT, RED, LATE, FADED = 'pass', 'short', 'red', 'late', 'faded'
-SIDES = {PASS: 1, SHORT: -1}
+DIP, PANIC = 'dip', 'panic'
+SIDES = {PASS: 1, SHORT: -1, DIP: 1}
+# what the entry agent looks for: 'spike' chases volume spikes, 'dip' buys
+# quiet drops under the lower Bollinger band, like the dip buyers that lead
+# TradingAgentStack's Strategy Lab
+ENTRY_SIGNALS = ('spike', 'dip')
 
 
 def spike_signals(candles, config):
@@ -52,12 +57,54 @@ def spike_signals(candles, config):
         signal[trade & (move.abs() > config.max_entry_move).to_numpy()] = LATE
     # object dtype keeps None as None: pandas 3 would turn a column of strings and None into str with NaN
     return pd.DataFrame({'spike': spike.to_numpy(), 'move': move.to_numpy(),
-                         'signal': pd.Series(signal, index=candles.index, dtype=object)},
+                         'signal': pd.Series(signal, index=candles.index, dtype=object),
+                         'score': spike.to_numpy()},
                         index=candles.index)
+
+
+def dip_signals(candles, config):
+    """
+    Scores every candle as a possible dip buy, using only candles up to it.
+    A dip is a close more than dip_below under the lower Bollinger band
+    (dip_window candles, dip_std standard deviations of the close) on
+    ordinary volume. The same drop on a volume spike is a panic and is
+    skipped: heavy selling tends to keep going. Long only.
+
+    :return:
+        pandas.DataFrame: spike (volume / median of the spike_lookback before),
+                          move (close / lower band - 1), signal: None, DIP
+                          (buy) or PANIC (under the band on a spike), and
+                          score (how far under the band, deeper first)
+    """
+    close = candles['close'].astype(float)
+    volume = candles['volume'].astype(float)
+    baseline = volume.shift(1).rolling(config.spike_lookback).median()
+    spike = (volume / baseline.where(baseline > 0)).fillna(0.0)
+    mid = close.rolling(config.dip_window).mean()
+    lower = mid - config.dip_std * close.rolling(config.dip_window).std(ddof=0)
+    move = close / lower - 1
+    under = (close < lower * (1 - config.dip_below)).fillna(False).to_numpy()
+    loud = (spike >= config.min_spike).to_numpy()
+    signal = np.full(len(candles), None, dtype=object)
+    signal[under] = DIP
+    signal[under & loud] = PANIC
+    return pd.DataFrame({'spike': spike.to_numpy(), 'move': move.to_numpy(),
+                         'signal': pd.Series(signal, index=candles.index, dtype=object),
+                         'score': (-move).fillna(0.0).to_numpy()},
+                        index=candles.index)
+
+
+def entry_signals(candles, config):
+    """ The entry rule config.entry_signal picks: volume spikes or dips. """
+    return dip_signals(candles, config) if config.entry_signal == 'dip' else spike_signals(candles, config)
 
 
 def describe(row, config):
     """ The reason logged for a scored candle. """
+    if row['signal'] == DIP:
+        return f'dip {abs(row["move"]):.1%} under the lower band on {row["spike"]:.1f}x volume'
+    if row['signal'] == PANIC:
+        return f'dip {abs(row["move"]):.1%} under the lower band but on a {row["spike"]:.1f}x volume spike, panic'
     spike = f'spike {row["spike"]:.1f}x'
     held = ' and held' if config.confirm_spike else ''
     direction = 'up' if row['move'] > 0 else 'down'

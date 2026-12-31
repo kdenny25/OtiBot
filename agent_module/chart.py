@@ -3,7 +3,7 @@
 # with the levels its exit rules watched (stop, target, trailing stop).
 import pandas as pd
 
-from agent_module.rules import PASS, SHORT, describe, spike_signals, trail_level
+from agent_module.rules import DIP, PASS, SHORT, describe, entry_signals, trail_level
 from agent_module.simulate import resample
 
 def _num(x):
@@ -26,20 +26,20 @@ def pair_chart(candles, trades, config):
     times = pd.DatetimeIndex(df['time'])
     volume = df['volume'].astype(float)
     threshold = volume.shift(1).rolling(config.spike_lookback).median() * config.min_spike
-    scored = spike_signals(df, config)
+    scored = entry_signals(df, config)
 
     def index(t):
         return int(min(times.searchsorted(pd.Timestamp(t)), len(times) - 1))
 
     # a signal fills on a later candle: the next one at market, or within the limit wait
-    lag = 1 if config.confirm_spike else 0
+    lag = 1 if config.confirm_spike and config.entry_signal == 'spike' else 0
     wait = max(1, round(config.limit_wait_minutes / config.candle_interval)) if config.limit_orders else 1
     entries = {index(t['entry_time']) for t in trades}
     signals = []
     for i, row in scored[scored['signal'].notna()].iterrows():
         traded = any(i < e <= i + wait for e in entries)
         text = describe(row, config)
-        if row['signal'] in (PASS, SHORT) and not traded:
+        if row['signal'] in (PASS, SHORT, DIP) and not traded:
             text += ', not taken (market filter, open positions, 24h volume or unfilled limit)'
         signals.append({'i': int(i), 'spike_i': int(i) - lag, 'kind': row['signal'], 'traded': traded, 'text': text})
 

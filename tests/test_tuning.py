@@ -410,7 +410,7 @@ def test_impact_route(monkeypatch):
     pair['volume'] *= 1e5
     monkeypatch.setattr(history, 'load', lambda: {'ETH/USD': pair})
     r = client.post('/api/agents/impact', json={'settings': {'limit_orders': True}}).get_json()
-    rows = {(row['setting'], row.get('value')): row for row in r['rows']}
+    rows = {(row['setting'], row['value'] if row['setting'] == 'candle_interval' else None): row for row in r['rows']}
     assert rows[('limit_orders', None)]['on'] is True
     assert rows[('short_spikes', None)]['on'] is False
     assert {(k, v) for k, v in rows if k == 'candle_interval'} == {('candle_interval', 15), ('candle_interval', 60)}

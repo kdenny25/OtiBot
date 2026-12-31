@@ -43,13 +43,27 @@
                 <label class="form-check-label small" for="trail_covers_costs">Trailing stop only locks in profit after fees</label>
             </div>
 
-            <div class="o-section">Better entries</div>
-            <div class="form-check form-switch">
+            <div class="o-section">Entry rule</div>
+            <select class="form-select" name="entry_signal" id="entry_signal">
+                <option value="spike">Volume spikes</option>
+                <option value="dip">Quiet dips</option>
+            </select>
+            <div class="row g-2 mt-1" data-entry="dip">
+                <div class="col-6"><label class="form-label">Band length</label>
+                    <input class="form-control" type="number" name="dip_window" min="5" max="200" step="1"></div>
+                <div class="col-6"><label class="form-label">Band width (std devs)</label>
+                    <input class="form-control" type="number" name="dip_std" min="0.5" max="4" step="0.25"></div>
+                <div class="col-12"><label class="form-label">Under the band by %</label>
+                    <input class="form-control" type="number" name="dip_below" data-pct min="0" step="0.25" title="0 is just under"></div>
+            </div>
+
+            <div class="o-section" data-entry="spike">Better entries</div>
+            <div class="form-check form-switch" data-entry="spike">
                 <input class="form-check-input" type="checkbox" name="confirm_spike" id="confirm_spike">
                 <label class="form-check-label small" for="confirm_spike">Wait for the next candle to hold the spike</label>
             </div>
             <div class="row g-2 mt-1">
-                <div class="col-6"><label class="form-label">Skip if up over %</label>
+                <div class="col-6" data-entry="spike"><label class="form-label">Skip if up over %</label>
                     <input class="form-control" type="number" name="max_entry_move" data-pct min="0" step="0.25" title="0 turns it off"></div>
                 <div class="col-6"><label class="form-label">Min spike ×</label>
                     <input class="form-control" type="number" name="min_spike" min="1" step="0.5"></div>
@@ -60,7 +74,7 @@
             </div>
 
             <div class="o-section">Falling markets</div>
-            <div class="form-check form-switch">
+            <div class="form-check form-switch" data-entry="spike">
                 <input class="form-check-input" type="checkbox" name="short_spikes" id="short_spikes">
                 <label class="form-check-label small" for="short_spikes">Short red volume spikes <span class="muted">· paper only</span></label>
             </div>
@@ -99,6 +113,14 @@
                     <input class="form-control" type="number" name="max_hold_minutes" min="15" step="15"></div>
             </div>
 
+            <div class="o-section">Fewer trades</div>
+            <div class="row g-2">
+                <div class="col-6"><label class="form-label">Max trades a day</label>
+                    <input class="form-control" type="number" name="max_trades_per_day" min="0" max="200" step="1" title="0 is no limit"></div>
+                <div class="col-6"><label class="form-label">Rest after a loss (min)</label>
+                    <input class="form-control" type="number" name="loss_cooldown_minutes" min="0" step="15" title="0 turns it off"></div>
+            </div>
+
             <div class="o-section">Size</div>
             <div class="row g-2">
                 <div class="col-6"><label class="form-label">Max open</label>
@@ -107,6 +129,12 @@
                     <input class="form-control" type="number" name="max_position_pct" data-pct min="1" max="100" step="1"></div>
                 <div class="col-12"><label class="form-label">Assumed spread % <span class="muted fw-normal">· history has no quotes</span></label>
                     <input class="form-control" type="number" name="spread" min="0" step="0.01" value="{{ '%g' % (m.spread * 100) }}"></div>
+            </div>
+
+            <div class="o-section">Honest testing</div>
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="holdout" id="holdout" checked>
+                <label class="form-check-label small" for="holdout">Tune on the first two thirds, keep the last third unseen</label>
             </div>
 
             <button class="btn btn-accent w-100 mt-4" type="submit" id="run"><i class="bi bi-play-fill me-1"></i> Run backtest</button>
@@ -171,6 +199,26 @@
                     <div class="small text-2" id="apply-note">Happy with these? The live agents switch over on their next scan.</div>
                     <button class="btn btn-accent" id="apply"><i class="bi bi-check2-circle me-1"></i> Use for live agents</button>
                 </div>
+            </div>
+            <div class="o-card mb-3" id="luck-card">
+                <div class="o-card-head flex-wrap">
+                    <div>
+                        <h2 class="o-card-title">Is it luck?</h2>
+                        <div class="small text-2" id="luck-sub">The tests TradingAgentStack's Strategy Lab runs before it calls a bot a Candidate</div>
+                    </div>
+                    <span class="small fw-semibold" id="luck-score"></span>
+                </div>
+                <div id="luck-wait" class="small text-2 py-2"><span class="spinner-border spinner-border-sm text-warning me-2"></span>Running the luck tests…</div>
+                <div class="o-scroll mb-3 d-none" id="wf-box">
+                    <table class="o-table">
+                        <thead><tr><th>Days</th><th class="text-end">Return</th><th class="text-end">Trades</th><th class="text-end">Win rate</th>
+                            <th class="text-end">Profit factor</th><th class="text-end">Fees paid</th><th class="text-end">Max drawdown</th></tr></thead>
+                        <tbody id="wf"></tbody>
+                    </table>
+                </div>
+                <div class="small mb-2 d-none" id="wf-verdict"></div>
+                <ul class="list-unstyled mb-0" id="luck"></ul>
+                <div class="small muted mt-2" id="luck-note">Random-entry twins keep every trade's {{ m.noun }}, side, size, fees and time held, but start it at a random candle, 1,000 times. Settings that only beat most of them may just be trading a good month.</div>
             </div>
             <div class="o-card mb-3" id="rules-card">
                 <div class="o-card-head flex-wrap">
@@ -280,7 +328,14 @@ const HELP = {
     short_spikes: 'A short sells first and buys back later, so it makes money when the price falls. With this on, a volume spike on a red candle becomes a short instead of being skipped, using the same exits mirrored. Shorts pay Kraken\'s margin fee: 0.02% to open and every 4 hours. Paper only: live shorting needs margin trading on your Kraken account.',
     candle_interval: 'How long each candle the agents read covers. Fees are the same on every trade, so bigger candles mean bigger moves per trade and fees eat less of each one, but fewer trades. The volume baseline is always the 24 candles before (2 hours on 5 minutes, a day on 1 hour). Take profit and stop loss usually need to be wider on bigger candles.',
     max_entry_move: 'Skips a spike if that one candle already rose more than this. Big jumps often pull back, so buying right after one usually means buying the top. 0 turns this off.',
-    min_spike: 'How unusual volume must be to count as a spike: the candle\'s volume divided by the median of the 24 candles before it (2 hours). 3 means three times normal. Higher means fewer, stronger signals.',
+    entry_signal: 'What the agents buy. Volume spikes chase a candle that traded far more than normal, expecting the move to continue. Quiet dips do the opposite: they buy a close under the lower Bollinger band on ordinary volume, expecting a bounce back toward the middle. On TradingAgentStack\'s Strategy Lab, 5 of the 7 spot bots closest to proven in late 2026 were dip buyers on 5-minute candles. Dips are long only.',
+    dip_window: 'How many candles the Bollinger band averages. 20 is the usual choice: 100 minutes on 5-minute candles.',
+    dip_std: 'How far the lower band sits under the average, in standard deviations of the close. Wider means fewer, deeper dips.',
+    dip_below: 'How far under the lower band the close must be to count. 0 buys any close under the band. A drop under the band on a volume spike is a panic and is skipped either way: heavy selling tends to keep going.',
+    max_trades_per_day: 'The most new trades the agents start in one day (UTC, or the New York trading day for stocks), counting limit orders placed. Each trade pays fees both ways, and the bots that held up best on the Strategy Lab made under 2 trades a day. 0 is no limit.',
+    loss_cooldown_minutes: 'After a trade closes at a loss, no new trade in that {{ m.noun }} for this long. Stops the agents from buying the same falling {{ m.noun }} again and again. 0 turns this off.',
+    holdout: 'Settings tuned on a month always look good on that month. With this on, the backtest, broker and setting tables only use the first two thirds of the history, and the luck tests run once on the last third, which your settings never saw. That number is the honest one.',
+    min_spike: 'How unusual volume must be to count as a spike: the candle\'s volume divided by the median of the 24 candles before it (2 hours). 3 means three times normal. Higher means fewer, stronger signals. With quiet dips, a drop on volume this unusual is a panic and is skipped.',
     take_profit: 'Sells once a trade is up this much from its entry price, before fees.',
     stop_loss: 'Sells once a trade is down this much from its entry price. Fees and slippage come on top, so the real loss is a little bigger.',
     trail_trigger: 'Once a trade has been up this much, a trailing stop turns on to protect the gain.',
@@ -318,6 +373,8 @@ function addHelp() {
         const help = document.createElement('div');
         help.className = 'o-help';
         help.textContent = text;
+        const only = el.closest('[data-entry]');
+        if (only && only.classList.contains('form-check')) help.dataset.entry = only.dataset.entry;
         (name === 'venue' ? $('venue-note') : el.closest('.form-check') || el).after(help);
     }
 }
@@ -337,6 +394,7 @@ function fill(values) {
         else el.value = el.hasAttribute('data-pct') ? +(v * 100).toFixed(3) : String(v);
     }
     showVenue();
+    showEntry();
 }
 
 const feePct = v => +(v * 100).toFixed(3) + '%';
@@ -354,11 +412,17 @@ function showVenue() {
         : `${feePct(v.maker_fee)} maker fee`;
 }
 
+// fields that only matter for one entry rule
+function showEntry() {
+    const rule = form.entry_signal.value;
+    document.querySelectorAll('[data-entry]').forEach(el => el.classList.toggle('d-none', el.dataset.entry !== rule));
+}
+
 function read() {
     const values = {};
     for (const el of form.elements) {
-        if (!el.name || el.name === 'spread') continue;
-        values[el.name] = el.type === 'checkbox' ? el.checked : el.name === 'venue' ? el.value
+        if (!el.name || el.name === 'spread' || el.name === 'holdout') continue;
+        values[el.name] = el.type === 'checkbox' ? el.checked : (el.name === 'venue' || el.name === 'entry_signal') ? el.value
             : el.hasAttribute('data-pct') ? Number(el.value) / 100 : Number(el.value);
     }
     return values;
@@ -403,7 +467,9 @@ const byReason = list => Object.fromEntries((list || []).map(e => [e.reason, e])
 const LABELS = {limit_orders: 'Limit orders', trail_covers_costs: 'Trailing stop after fees',
     confirm_spike: 'Wait for the spike to hold', market_filter: 'Follow {{ m.bench }}', max_entry_move: 'Skip spikes already up',
     stale_minutes: 'Close flat trades', short_spikes: 'Short red spikes', candle_interval: 'Candle size',
-    flat_at_close: 'Close before the bell'};
+    flat_at_close: 'Close before the bell', entry_signal: 'Entry rule', max_trades_per_day: 'Max trades a day',
+    loss_cooldown_minutes: 'Rest after a loss'};
+const ENTRY_NAMES = {spike: 'Volume spikes', dip: 'Quiet dips'};
 const sizeName = m => m >= 60 ? `${m / 60} hour` : `${m} min`;
 let lastSettings = null;
 
@@ -424,11 +490,14 @@ function renderImpact(data) {
         const other = row.other;
         const size = row.setting === 'candle_interval';
         const change = other.return - cur.return;
-        const now = size ? sizeName(lastSettings.candle_interval) : row.on ? '<span class="pos fw-semibold">on</span>' : '<span class="muted">off</span>';
+        const entry = row.setting === 'entry_signal';
+        const now = size ? sizeName(lastSettings.candle_interval) : entry ? ENTRY_NAMES[lastSettings.entry_signal]
+            : row.on ? '<span class="pos fw-semibold">on</span>' : '<span class="muted">off</span>';
         const name = size ? `Candle size ${sizeName(row.value)}` : LABELS[row.setting];
-        const action = size ? `Use ${sizeName(row.value)}` : row.on ? 'Turn off' : 'Turn on';
+        const action = size ? `Use ${sizeName(row.value)}` : entry ? `Use ${ENTRY_NAMES[row.value].toLowerCase()}`
+            : row.on ? 'Turn off' : 'Turn on';
         return `<tr><td><div class="fw-semibold text-nowrap">${name}</div>
-            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" data-try="${row.setting}" data-value="${size ? row.value : ''}">${action} <i class="bi bi-arrow-right"></i></button></td>
+            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" data-try="${row.setting}" data-value="${O.esc(String(row.value))}">${action} <i class="bi bi-arrow-right"></i></button></td>
             <td>${now}</td>
             <td class="text-end ${O.cls(other.return)}">${O.signedPct(other.return)}</td>
             <td class="text-end fw-semibold ${O.cls(change)}">${O.signedPct(change)}</td>
@@ -457,12 +526,57 @@ function renderVenues(data) {
         : `<i class="bi bi-x-circle-fill neg me-1"></i>The trades lose ${O.signed(cur.before_fees)} before any fees. A cheaper broker shrinks the loss but cannot fix it: the entries and exits need to change.`;
 }
 
+function wfRow(label, s) {
+    return `<tr><td class="fw-semibold">${label}</td>
+        <td class="text-end fw-semibold ${O.cls(s.total_return)}">${O.signedPct(s.total_return)}</td>
+        <td class="text-end">${s.trades}</td><td class="text-end">${O.pct(s.win_rate)}</td>
+        <td class="text-end">${s.profit_factor == null ? '–' : s.profit_factor.toFixed(2)}</td>
+        <td class="text-end">${O.money(s.fees)}</td><td class="text-end neg">${O.pct(s.max_drawdown)}</td></tr>`;
+}
+
+const dayText = n => `${n % 1 ? n.toFixed(1) : n} days`;
+
+function renderLuck(d) {
+    $('luck-wait').classList.add('d-none');
+    $('wf-box').classList.toggle('d-none', !d.holdout);
+    $('wf-verdict').classList.toggle('d-none', !d.holdout);
+    if (d.holdout) {
+        $('wf').innerHTML = wfRow(`Tuned on · ${dayText(d.tune.days)}`, d.tune) + wfRow(`Unseen · ${dayText(d.unseen.days)}`, d.unseen);
+        const t = d.tune.total_return / d.tune.days, u = d.unseen.total_return / d.unseen.days;
+        $('wf-verdict').innerHTML = u > 0 && t > 0 && u >= t / 2
+            ? '<i class="bi bi-check-circle-fill pos me-1"></i>The settings kept making money on days they never saw.'
+            : u > 0 ? '<i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Still up on the unseen days, but by much less a day than on the days they were tuned on. Some of the result is fit to the tuning days.'
+            : '<i class="bi bi-x-circle-fill neg me-1"></i>The settings lost money on the days they never saw. The tuned result is likely fit to the days it was tuned on.';
+    }
+    $('luck-sub').textContent = d.holdout ? `Scored on the ${dayText(d.unseen.days)} your settings never saw`
+        : `Scored on all ${dayText(d.days)}, the same ones the settings were tuned on. Turn on "keep the last third unseen" for an honest score.`;
+    const n = d.checks.length;
+    $('luck-score').innerHTML = `<span class="${d.passed === n ? 'pos' : d.passed >= n - 2 ? 'text-warning' : 'neg'}">${d.passed} of ${n} passed</span>`;
+    $('luck').innerHTML = d.checks.map(c => `<li class="d-flex gap-2 py-1">
+        <i class="bi ${c.passed ? 'bi-check-circle-fill pos' : 'bi-x-circle-fill neg'}"></i>
+        <div><span class="fw-semibold">${O.esc(c.label)}</span> <span class="small text-2">· ${O.esc(c.detail)}</span></div></li>`).join('');
+}
+
+async function loadLuck(settings, spread) {
+    $('luck').innerHTML = '';
+    $('luck-score').textContent = '';
+    $('wf-box').classList.add('d-none');
+    $('wf-verdict').classList.add('d-none');
+    $('luck-wait').classList.remove('d-none');
+    $('luck-wait').innerHTML = '<span class="spinner-border spinner-border-sm text-warning me-2"></span>Running the luck tests…';
+    try {
+        renderLuck(await O.postJSON(API + '/checks', {settings, spread, holdout: form.holdout.checked}));
+    } catch (err) {
+        $('luck-wait').textContent = `Couldn't run the luck tests: ${err.message}`;
+    }
+}
+
 async function loadVenues(settings, spread) {
     $('venues').innerHTML = '';
     $('venues-verdict').classList.add('d-none');
     $('venues-wait').classList.remove('d-none');
     try {
-        renderVenues(await O.postJSON(API + '/venues', {settings, spread}));
+        renderVenues(await O.postJSON(API + '/venues', {settings, spread, holdout: form.holdout.checked}));
     } catch (err) {
         $('venues-wait').textContent = `Couldn't test each broker: ${err.message}`;
     }
@@ -480,7 +594,7 @@ async function loadImpact(settings, spread) {
     $('impact').innerHTML = '';
     $('impact-wait').classList.remove('d-none');
     try {
-        renderImpact(await O.postJSON(API + '/impact', {settings, spread}));
+        renderImpact(await O.postJSON(API + '/impact', {settings, spread, holdout: form.holdout.checked}));
     } catch (err) {
         $('impact-wait').textContent = `Couldn't test each setting: ${err.message}`;
     }
@@ -489,17 +603,19 @@ async function loadImpact(settings, spread) {
 $('impact').addEventListener('click', e => {
     const b = e.target.closest('[data-try]');
     if (!b) return;
-    const key = b.dataset.try, el = form.elements[key];
-    if (key === 'candle_interval') el.value = b.dataset.value;
-    else if (el.type === 'checkbox') el.checked = !el.checked;
-    else el.value = Number(el.value) ? 0 : (key === 'max_entry_move' ? (MARKET === 'stocks' ? 1.5 : 3) : 90);
+    const key = b.dataset.try, el = form.elements[key], value = b.dataset.value;
+    if (el.type === 'checkbox') el.checked = !el.checked;
+    else if (el.hasAttribute('data-pct')) el.value = +(Number(value) * 100).toFixed(3);
+    else el.value = value;
+    showEntry();
     form.requestSubmit();
 });
 
 function render(r) {
     $('empty').classList.add('d-none');
     $('results').classList.remove('d-none');
-    $('r-sub').textContent = `${r.pairs} ${NOUNS} · ${O.day(r.start)} to ${O.day(r.end)} · $1,000 paper account`;
+    $('r-sub').textContent = `${r.pairs} ${NOUNS} · ${O.day(r.start)} to ${O.day(r.end)} · $1,000 paper account` +
+        (form.holdout.checked ? ' · the last third of the history is held back for the luck tests' : '');
     $('compare').innerHTML = row('Your settings', r.test) + row('Original rules', r.baseline);
     O.lineChart($('chart'), [
         {name: 'Your settings', color: 'var(--o-accent)', points: r.test.equity},
@@ -578,14 +694,14 @@ form.addEventListener('submit', async e => {
     $('error').classList.add('d-none');
     $('results').classList.add('o-dim');
     try {
-        const settings = read(), spread = Number(form.spread.value) / 100;
+        const settings = read(), spread = Number(form.spread.value) / 100, holdout = form.holdout.checked;
         await O.withSpinner($('run'), async () => {
-            render(await O.postJSON(API + '/simulate', {settings, spread}));
+            render(await O.postJSON(API + '/simulate', {settings, spread, holdout}));
             lastSettings = settings;
         });
-        lastRun = {settings, spread};
+        lastRun = {settings, spread, holdout};
         loadChart(chart && chart.pair);
-        loadVenues(settings, spread).then(() => loadImpact(settings, spread));
+        loadLuck(settings, spread).then(() => loadVenues(settings, spread)).then(() => loadImpact(settings, spread));
     } catch (err) {
         $('error').textContent = err.message;
         $('error').classList.remove('d-none');
@@ -612,6 +728,7 @@ $('apply').onclick = () => O.withSpinner($('apply'), async () => {
 
 form.venue.addEventListener('change', showVenue);
 form.short_spikes.addEventListener('change', showVenue);
+form.entry_signal.addEventListener('change', showEntry);
 addHelp();
 let helpOn = true;
 try { helpOn = localStorage.getItem('otibot-tune-help') !== '0'; } catch (e) {}
